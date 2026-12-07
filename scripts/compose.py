@@ -1,0 +1,116 @@
+"""Финальная сборка: карта + ИИ-вставки + голос + музыка → out/pilot.mp4
+
+python3 scripts/compose.py
+"""
+import json
+import os
+import pathlib
+import re
+import subprocess
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+EP = os.environ.get("EP", "")
+B = ROOT / "build" / EP if EP else ROOT / "build"
+FADE = 0.35
+SFX_VOL = 1.75  # эффекты громко
+
+
+def run(cmd):
+    subprocess.run(cmd, check=True)
+
+
+def dur(p):
+    return float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(p)],
+                                capture_output=True, text=True).stdout)
+
+
+def cropbox(p):
+    """Находит чёрные полосы (леттербокс) у ИИ-ролика."""
+    r = subprocess.run(["ffmpeg", "-ss", "1", "-i", str(p), "-t", "3", "-vf", "cropdetect=24:2:0", "-f", "null", "-"],
+                       capture_output=True, text=True).stderr
+    m = re.findall(r"crop=(\d+):(\d+):(\d+):(\d+)", r)
+    return tuple(int(x) for x in m[-1]) if m else None
+
+
+def music_bed(total):
+    """Склейка вариантов музыки с кроссфейдом до нужной длины."""
+    # чередуем настроения: music_0, music_a0, music_b0, … music_1, music_a1, …
+    parts = sorted((B / "music").glob("music_*.mp3"), key=lambda p: (p.stem[-1], p.stem))
+    seq, length, i = [], 0.0, 0
+    while length < total + 2:
+        cyc, j = divmod(i, len(parts))
+        # на втором круге другой порядок (через один, с конца), чтобы повтор не узнавался
+        order = parts if cyc % 2 == 0 else (parts[1::2] + parts[0::2])[::-1]
+        seq.append(order[j])
+        length += dur(order[j]) - (3 if seq[1:] else 0)
+        i += 1
+    out = B / "music_bed.wav"
+    inputs = sum([["-i", str(p)] for p in seq], [])
+    if len(seq) == 1:
+        run(["ffmpeg", "-loglevel", "error", "-y", *inputs, str(out)])
+        return out
+    chain, last = [], "[0:a]"
+    for k in range(1, len(seq)):
+        lab = "[m%d]" % k
+        chain.append("%s[%d:a]acrossfade=d=3:c1=tri:c2=tri%s" % (last, k, lab))
+        last = lab
+    run(["ffmpeg", "-loglevel", "error", "-y", *inputs, "-filter_complex", ";".join(chain), "-map", last, str(out)])
+    return out
+
+
+def main():
+    tl = json.loads((B / "timeline.json").read_text())
+    total = dur(B / "map.mp4")
+    bed = music_bed(total)
+    inputs = ["-i", str(B / "map.mp4"), "-i", str(B / "voice/voice.mp3"), "-i", str(bed), "-i", str(B / "sfx.wav")]
+    vf, af, vlast = [], [], "[0:v]"
+    amb = []
+    k = 4
+    for s in tl:
+        if not s.get("clip"):
+            continue
+        import importlib
+        SCENES = importlib.import_module("scenes_" + EP if EP else "scenes").SCENES
+        delay = SCENES[s["i"] - 1].get("clip_delay", 0.0)
+        t0, t1 = s["t0"] + delay, s["t1"]
+        d = t1 - t0
+        src = ROOT / "assets/gen" / (s["clip"] + ".mp4")
+        cb = cropbox(src)
+        crop = ""
+        if cb and cb[1] < 700:  # есть полосы: режем их и подгоняем под 16:9 по центру
+            w, h, x, y = cb
+            nw = int(h * 16 / 9) // 2 * 2
+            crop = "crop=%d:%d:%d:%d," % (nw, h, x + (w - nw) // 2, y)
+        inputs += ["-i", str(src)]
+        vf.append("[%d:v]trim=0:%.3f,setpts=PTS-STARTPTS,%sscale=1920:1080:force_original_aspect_ratio=increase,"
+                  "crop=1920:1080,fps=60,format=yuva420p,fade=in:st=0:d=%.2f:alpha=1,fade=out:st=%.3f:d=%.2f:alpha=1,"
+                  "setpts=PTS+%.3f/TB[c%d]" % (k, d, crop, FADE, d - FADE, FADE, t0, k))
+        vf.append("%s[c%d]overlay=eof_action=pass:enable='between(t,%.3f,%.3f)'[v%d]" % (vlast, k, t0, t1, k))
+        vlast = "[v%d]" % k
+        # родной звук ИИ-ролика (ветер, вёсла) — тихо, под голосом
+        af.append("[%d:a]atrim=0:%.3f,asetpts=PTS-STARTPTS,afade=in:d=0.3,afade=out:st=%.3f:d=0.4,volume=0.35,"
+                  "adelay=%d|%d[a%d]" % (k, d, d - 0.4, t0 * 1000, t0 * 1000, k))
+        amb.append("[a%d]" % k)
+        k += 1
+    # голос + музыка с приглушением под речь
+    af.append("[1:a]aformat=sample_rates=48000:channel_layouts=stereo,loudnorm=I=-16:TP=-2:LRA=7,aresample=48000,asplit=3[vo][vok][vok2]")  # выравниваем только голос
+    af.append("[2:a]aformat=sample_rates=48000:channel_layouts=stereo,volume=0.9,afade=in:d=1.5,"
+              "afade=out:st=%.2f:d=2.5[mus]" % (total - 2.5))
+    af.append("[mus][vok]sidechaincompress=threshold=0.06:ratio=2:attack=30:release=600[duck]")
+    # звуковые эффекты (scripts/sfx.py) — поверх, слегка приглушаются под речь
+    af.append("[3:a]aformat=sample_rates=48000:channel_layouts=stereo,volume=%.2f[sfx0]" % SFX_VOL)
+    af.append("[sfx0][vok2]sidechaincompress=threshold=0.05:ratio=2.5:attack=20:release=300[sfx]")
+    af.append("[vo][duck][sfx]%samix=inputs=%d:normalize=0:duration=longest,alimiter=limit=0.89:level=false[aout]"
+              % ("".join(amb), 3 + len(amb)))
+    out = ROOT / "out" / ((EP or "pilot") + ".mp4")
+    out.parent.mkdir(exist_ok=True)
+    run(["ffmpeg", "-loglevel", "error", "-y", *inputs, "-filter_complex", ";".join(vf + af),
+         "-map", vlast, "-map", "[aout]", "-t", "%.3f" % total, "-c:v", "libx264", "-preset", "medium", "-crf", "18",
+         "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", str(out)])
+    print(out, "%.1f с" % dur(out))
+
+
+if __name__ == "__main__":
+    import sys
+    sys.path.insert(0, str(pathlib.Path(__file__).parent))
+    main()

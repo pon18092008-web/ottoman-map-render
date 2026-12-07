@@ -1,0 +1,41 @@
+name: stills
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: write
+jobs:
+  stills:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      FONT_DIR: ${{ github.workspace }}/fonts/
+      LAYERS_PKL: ${{ github.workspace }}/build/layers.pkl
+      PROCS: 4
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - name: ffmpeg + fonts
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-liberation > /dev/null
+          mkdir -p fonts
+          L=$(dirname $(fc-list | grep -m1 LiberationSans-Bold.ttf | cut -d: -f1))
+          cp "$L/LiberationSans-Bold.ttf" "fonts/Arial Bold.ttf"
+          cp "$L/LiberationSans-BoldItalic.ttf" "fonts/Arial Bold Italic.ttf"
+      - name: layers + stills
+        shell: bash
+        run: |
+          set -o pipefail
+          for n in 2 7 9 13 22 36 49 58 71 86 96 105 116 129 140 175 190 205 216 226 245 256 274 289 295 300; do
+            uv run -q --python 3.12 --with numpy --with pillow --with shapely --with pyproj --with matplotlib \
+              python scripts/render.py --still $n 2>&1 | grep -v -i warn
+          done
+          ls -la build
+      - name: push
+        run: |
+          git config user.name render-bot; git config user.email render-bot@users.noreply.github.com
+          git checkout --orphan stills
+          git rm -rq --cached .
+          git add -f build/layers.pkl build/still_*.png build/timeline.json
+          git commit -qm stills
+          git push -f origin stills
