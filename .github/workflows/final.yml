@@ -1,0 +1,63 @@
+name: final
+on:
+  push:
+    branches: [finalfix]
+permissions:
+  contents: write
+  actions: read
+env:
+  FONT_DIR: ${{ github.workspace }}/fonts/
+  LAYERS_PKL: ${{ github.workspace }}/build/layers.pkl
+  UVX: uv run -q --python 3.12 --with numpy --with pillow --with shapely --with pyproj --with matplotlib --with scipy python
+jobs:
+  final:
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - uses: actions/download-artifact@v4
+        with:
+          name: layers
+          path: build
+          run-id: 47798387609
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: ffmpeg + fonts
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-liberation > /dev/null
+          mkdir -p fonts
+          L=$(dirname $(fc-list | grep -m1 LiberationSans-Bold.ttf | cut -d: -f1))
+          cp "$L/LiberationSans-Bold.ttf" "fonts/Arial Bold.ttf"
+          cp "$L/LiberationSans-BoldItalic.ttf" "fonts/Arial Bold Italic.ttf"
+      - name: concat
+        shell: bash
+        run: |
+          set -e
+          git fetch -q origin '+refs/heads/out-*:refs/remotes/origin/out-*'
+          mkdir -p build/chunks
+          for b in $(git for-each-ref --format='%(refname:short)' 'refs/remotes/origin/out-*'); do
+            f=$(git ls-tree --name-only -r "$b" | grep patch_ | head -1); git show "$b:$f" > "build/chunks/$(basename $f)"
+          done
+          ls build/chunks/patch_*.mp4 | wc -l
+          ls build/chunks/patch_*.mp4 | sort | sed "s|^build/chunks/|file '|; s|$|'|" > build/chunks/list.txt
+          ffmpeg -loglevel error -y -f concat -safe 0 -i build/chunks/list.txt -c copy build/map.mp4
+          echo "кадров: $(ffprobe -v error -count_packets -show_entries stream=nb_read_packets -of csv=p=0 build/map.mp4)"
+      - name: sound + compose + endcard
+        shell: bash
+        run: |
+          set -e
+          $UVX scripts/render.py --still 1 2>&1 | grep -v Warn
+          $UVX scripts/sfx.py
+          $UVX scripts/compose.py
+          $UVX scripts/endcard.py out/pilot.mp4 out/ottoman_empire.mp4
+          ffprobe -v error -show_entries format=duration -of csv=p=0 out/ottoman_empire.mp4
+      - name: push video
+        run: |
+          mkdir -p parts; split -b 90m out/ottoman_empire.mp4 parts/ottoman_empire.mp4.part_
+          sha256sum out/ottoman_empire.mp4 | cut -d' ' -f1 > parts/sha256.txt
+          git config user.name render-bot; git config user.email render-bot@users.noreply.github.com
+          git checkout --orphan final
+          git rm -rq --cached .
+          git add -f parts
+          git commit -qm "final video"
+          git push -f origin final
