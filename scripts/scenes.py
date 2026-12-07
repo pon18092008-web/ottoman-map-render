@@ -108,8 +108,10 @@ BALK_1450 = E([(20.2, 39.3), (21.0, 39.0), (22.5, 38.8), (23.4, 39.2), (23.5, 40
                (28.2, 41.4), (28.1, 41.0), (27.0, 40.4), (26.0, 40.0)])
 MOREA = [(20.9, 36.2), (23.6, 36.2), (23.6, 37.85), (23.0, 37.95), (22.4, 38.25), (21.2, 38.4), (20.9, 37.8)]
 BELGRADE_STRIP = [(18.6, 44.55), (20.0, 44.6), (20.6, 44.7), (21.2, 44.75), (21.2, 45.05), (18.6, 45.1)]
-HUNGARY_OTT = [(17.3, 45.8), (16.9, 46.6), (17.6, 47.4), (18.6, 47.8), (19.6, 48.0), (20.6, 48.0), (21.5, 47.3),
-               (21.9, 46.4), (21.3, 45.6), (20.5, 45.1), (19.0, 45.0), (18.0, 45.5)]
+HUNGARY_OTT = [(17.0, 45.75), (16.95, 46.45), (17.35, 46.75), (17.75, 46.95), (18.2, 47.25), (18.5, 47.55),
+               (18.75, 47.8), (19.15, 47.85), (19.6, 48.15), (20.35, 47.95), (20.8, 47.7), (21.2, 47.3),
+               (21.35, 46.9), (21.3, 46.55), (21.2, 46.2), (20.3, 46.15), (20.2, 45.6), (20.3, 45.15),
+               (19.4, 44.95), (18.9, 44.95), (17.9, 45.1)]  # Будин, Эгер, Канижа, Славония — без Баната
 TRANSYLVANIA = [(21.9, 46.4), (21.5, 47.3), (22.5, 47.9), (24.0, 47.9), (25.5, 47.3), (26.1, 46.0), (25.0, 45.4),
                 (23.0, 45.3), (21.9, 45.7)]
 ROYAL_HUNGARY = [(16.0, 46.4), (16.9, 46.6), (17.6, 47.4), (18.6, 47.8), (19.6, 48.0), (20.6, 48.0), (21.5, 47.3),
@@ -138,6 +140,9 @@ BALK_1700 = E([(15.7, 45.2), (17.0, 45.15), (19.0, 45.0), (20.3, 44.85), (21.5, 
                (19.4, 41.8), (18.5, 42.4), (17.8, 43.0), (17.0, 43.5), (16.3, 43.9), (15.8, 44.4)])
 SERBIA_1817 = [(19.3, 44.0), (19.2, 44.9), (20.3, 44.85), (21.4, 44.75), (22.5, 44.4), (22.3, 43.9), (21.8, 43.3),
                (21.0, 43.1), (20.2, 43.4), (19.5, 43.6)]
+BULG_BOX = [(22.3, 44.6), (29.5, 44.6), (29.5, 41.4), (24.3, 41.4), (24.0, 42.3), (22.3, 42.3)]  # без Македонии
+EAST_RUMELIA = [(24.1, 42.55), (26.2, 42.8), (27.9, 42.8), (27.5, 42.05), (26.5, 41.85), (25.8, 41.7),
+                (25.0, 41.55), (24.3, 41.8)]
 GREECE_1832 = [(20.6, 38.2), (20.9, 39.15), (22.0, 39.2), (23.0, 39.35), (24.5, 38.9), (24.6, 37.6), (23.6, 36.2),
                (20.9, 36.2)]
 CYCLADES = [(24.2, 36.3), (26.0, 36.3), (26.0, 37.7), (24.2, 37.7)]
@@ -175,7 +180,7 @@ K1300 = [(names("Byzantine Empire"), "byz"), (names("Trebizond"), "trebizond"), 
          (names("Bulgar Khanate"), "bulgaria"), (names("Venice"), "venice"), (names("Ilkhanate"), "ilkhan"),
          (r".", N)]
 K1400 = [(names("Trebizond"), "trebizond"), (names("Mamluke Sultanate"), "mamluk"),
-         (names("Kingdom of Hungary"), "hungary"), (names("Bulgar Khanate"), "bulgaria"),
+         (names("Kingdom of Hungary"), "hungary"), (names("Bulgar Khanate"), "ottoman"),
          (names("Principality of Wallachia"), "wallachia"), (names("Moldova"), "moldavia"),
          (names("Venice"), "venice"), (names("Timurid Empire"), "timurid"), (names("Bosnia"), "bosnia"),
          (names("Poland-Lithuania"), "poland"), (r".", N)]
@@ -293,11 +298,19 @@ LAYERS_SPEC = {
     "1805": L(frm="1783", edits=solid("egypt", EGYPT) + hatch("ottoman", EGYPT)),
     "1817": L(frm="1805", edits=solid("serbia", SERBIA_1817) + hatch("ottoman", SERBIA_1817) + solid("none", BESSARABIA)),
     "1830": L(frm="1817", edits=solid("greece", GREECE_1832, CYCLADES) + solid("france", ALGIERS)),
-    "1878": L(1880, K1880, solid("britain", CYPRUS) + solid("none", KARS) +
-              hatch("ottoman", ("year", 1880, names("Bulgaria"), [])) + hatch("ottoman", ("year", 1880, names("Egypt"), []))),
-    "1881": L(frm="1878", edits=solid("france", TUNIS)),
+    # в карте 1880 года Греция и Болгария слишком велики (Македония, Албания, Эпир — ещё османские)
+    "1878": L(1880, K1880, solid("ottoman", ("year", 1880, names("Greece"), [])) +
+              solid("ottoman", ("minus", ("year", 1880, names("Bulgaria"), []), BULG_BOX)) +
+              solid("greece", GREECE_1832, CYCLADES) + hatch("ottoman", ("and", ("year", 1880, names("Bulgaria"), []), BULG_BOX)) +
+              solid("britain", CYPRUS) + solid("none", KARS) + hatch("ottoman", ("year", 1880, names("Egypt"), []))),
+    "1881": L(frm="1878", edits=solid("france", TUNIS) + solid("greece", THESSALY)),
     "1882": L(frm="1881", edits=hatch("britain", ("year", 1880, names("Egypt"), []))),
-    "1911": L(frm="1882", edits=solid("italy", LIBYA)),
+    # 1911 собираем заново: Болгария с 1908 года независима — без штриховки
+    "1911": L(1880, K1880, solid("ottoman", ("year", 1880, names("Greece"), [])) +
+              solid("ottoman", ("minus", ("year", 1880, names("Bulgaria"), []), BULG_BOX)) +
+              solid("greece", GREECE_1832, CYCLADES, THESSALY) +
+              solid("britain", CYPRUS) + solid("none", KARS) + solid("france", TUNIS) +
+              hatch("britain", ("year", 1880, names("Egypt"), [])) + solid("italy", LIBYA)),
     "1914": L(1914, K1914, solid("britain", CYPRUS) + hatch("britain", ("year", 1914, names("Egypt"), []))),
     "1916": L(frm="1914", edits=hatch("arab", HEJAZ)),
     "1918": L(frm="1916", edits=solid("arab", HEJAZ) + hatch("britain", IRAQ, PALESTINE)),

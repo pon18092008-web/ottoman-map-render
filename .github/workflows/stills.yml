@@ -26,7 +26,7 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          for n in 2 7 9 13 22 36 49 58 71 86 96 105 116 129 140 175 190 205 216 226 245 256 274 289 295 300; do
+          for n in 2 7 58 71 86 96 129 140 190 205 245 249 253 256 300; do
             uv run -q --python 3.12 --with numpy --with pillow --with shapely --with pyproj --with matplotlib \
               python scripts/render.py --still $n 2>&1 | grep -v -i warn
           done

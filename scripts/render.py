@@ -154,7 +154,7 @@ REAL_LAKES = [(33, -1), (29.5, -6), (34.5, -12), (-87.5, 47.5), (-87, 44), (-82.
               (74.5, 46.4), (77.3, 42.4), (60.0, 45.0), (90.0, 70.0), (45.3, 40.3), (27.8, 61.2), (37.5, 61.4)]
 
 
-def absorb(base, land, frag=8e9, gap=6e10):
+def absorb(base, land, frag=8e9, gap=6e10, keep=None):
     """Обрывки страны внутри чужих земель (<8 тыс. км²) и щели между странами (<60 тыс. км²)
     отдаём соседу с самой длинной общей границей. Острова без соседей не трогаем."""
     for n in base:  # сначала по суше, иначе «морские» заплывы соседей ложно считаются границей
@@ -164,7 +164,7 @@ def absorb(base, land, frag=8e9, gap=6e10):
     for n, g in base.items():
         parts = polys(g)
         big = max((q.area for q in parts), default=0)
-        pieces += [(n, q) for q in parts if q.area < frag and q.area < big]
+        pieces += [(n, q) for q in parts if q.area < frag and q.area < big and not (keep and keep(n, q))]
     lakes = []
     # только настоящие озёра; щели на месте водохранилищ XX века (Рыбинское, Куйбышевское, Каховское…) заливаем сушей
     real = unary_union([Point(*geo.proj_xy(lo, la)).buffer(40000) for lo, la in REAL_LAKES])
@@ -234,7 +234,7 @@ def build_layer(data, lname):
         year, edits, rules = resolve_spec(lname)
         pk = lambda n: polity_key(n, rules)  # noqa: E731
         base = dict(data["years"][year])
-        hatches = []
+        hatches, kept = [], []
         for target, coords, mode, *victim in edits:
             poly = area_of(data, coords).intersection(data["land"])
             if mode == "islands":  # только острова целиком внутри рамки (материк не трогаем) — снять с владельца
@@ -252,11 +252,14 @@ def build_layer(data, lname):
                 same = [n for n in base if pk(n) == target]  # к самой большой стране этого цвета
                 name = max(same, key=lambda n: base[n].area) if same else target
                 base[name] = base.get(name, GeometryCollection()).union(poly)
+                kept.append((target, poly))
             else:  # hatch: территория занята — штриховка цветом захватчика поверх земли жертвы
                 vk = victim[0] if victim else None
                 own = unary_union([g for n, g in base.items() if pk(n) == vk]) if vk else data["land"]
                 hatches.append((target, poly.intersection(own)))
-        lakes = absorb(base, data["land"])
+        # куски, заданные правкой вручную (Константинополь 1400–1453 и т.п.), соседу не отдаём
+        keep = lambda n, q: any(t == pk(n) and q.intersection(g).area > 0.5 * q.area for t, g in kept)  # noqa: E731
+        lakes = absorb(base, data["land"], keep=keep)
         groups = {}  # одна страна — один контур, без внутренних границ (Россия + Финляндия + правки)
         for n, g in base.items():
             k = pk(n)
@@ -1155,7 +1158,10 @@ class Renderer:
         card.alpha_composite(Image.composite(grad, Image.new("RGBA", (cw, ch), (0, 0, 0, 0)), mask), (6, 6))
         f1 = fonts(1)
         d = ImageDraw.Draw(card)
-        d.text((24, ch - 62), title, font=f1["card_name"], fill=(255, 255, 255, 255))
+        fn = f1["card_name"]
+        while d.textlength(title, font=fn) > cw - 30 and fn.size > 16:  # длинное имя — мельче шрифт
+            fn = fn.font_variant(size=fn.size - 1)
+        d.text((24, ch - 62 + (f1["card_name"].size - fn.size) // 2), title, font=fn, fill=(255, 255, 255, 255))
         d.text((26, ch - 24), years, font=f1["card_years"], fill=(246, 196, 52, 255))
         sh_ = Image.new("RGBA", card.size, (0, 0, 0, 0))
         sh_.putalpha(card.getchannel("A").point(lambda v: int(v * 0.5)))
