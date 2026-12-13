@@ -107,7 +107,7 @@ def sub_btn(done):
 
 def comment_plate():
     f1, f2 = F_BI(46), F_B(30)
-    t1, t2 = "Why do you think Rome fell?", "TELL US IN THE COMMENTS"
+    t1, t2 = "Which empire was the greatest?", "TELL US IN THE COMMENTS"
     tmp = ImageDraw.Draw(Image.new("RGBA", (1, 1)))
     w = int(max(tmp.textlength(t1, font=f1), tmp.textlength(t2, font=f2)) + 190)
     h = 150
