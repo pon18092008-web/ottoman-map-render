@@ -1,0 +1,11 @@
+Madrid 1104 222
+Seville 1081 256
+Mexico 177 447
+Lima 392 755
+Havana 339 409
+BuenosAires 572 988
+Bogota 420 592
+SanFrancisco -49 252
+NewOrleans 264 337
+Potosi 501 830
+219 (1920, 1080)
