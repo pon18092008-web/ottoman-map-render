@@ -1,19 +1,17 @@
-name: spanish-stills
+name: spanish-thumb
 on:
   push:
-    branches: [spanish-stills]
+    branches: [spanish-thumb]
 permissions:
   contents: write
 env:
   FONT_DIR: ${{ github.workspace }}/fonts/
   LAYERS_PKL: ${{ github.workspace }}/build/layers.pkl
-  UVX: uv run -q --python 3.12 --with numpy --with pillow --with shapely --with pyproj --with matplotlib --with scipy python
+  PROCS: 4
 jobs:
-  layers:
+  thumb:
     runs-on: ubuntu-latest
-    timeout-minutes: 180
-    env:
-      PROCS: 4
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
@@ -24,17 +22,16 @@ jobs:
           L=$(dirname $(fc-list | grep -m1 LiberationSans-Bold.ttf | cut -d: -f1))
           cp "$L/LiberationSans-Bold.ttf" "fonts/Arial Bold.ttf"
           cp "$L/LiberationSans-BoldItalic.ttf" "fonts/Arial Bold Italic.ttf"
-      - name: layers + check stills
+      - name: map
         shell: bash
         run: |
           set -o pipefail
-          rm -f build/layers.pkl
-          for n in $(cat stills.txt); do $UVX scripts/render.py --still $n 2>&1 | grep -v -i warn; done
-      - name: push check stills
+          uv run -q --python 3.12 --with numpy --with pillow --with shapely --with pyproj --with matplotlib --with scipy python tools/thumb_map.py 2>&1 | grep -v -i warn | tee build/thumb_px.txt
+      - name: push
         run: |
           git config user.name render-bot; git config user.email render-bot@users.noreply.github.com
-          git checkout --orphan sp-stills62
+          git checkout --orphan sp-thumb
           git rm -rq --cached .
-          git add -f build/still_*.png
-          git commit -qm stills
-          git push -f origin sp-stills62
+          git add -f build/thumb_map.png build/thumb_px.txt
+          git commit -qm thumb
+          git push -f origin sp-thumb
