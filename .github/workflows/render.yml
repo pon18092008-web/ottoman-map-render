@@ -29,7 +29,7 @@ jobs:
         run: |
           set -o pipefail
           rm -f build/layers.pkl
-          for n in 1 39 104 198; do $UVX scripts/render.py --still $n 2>&1 | grep -v -i warn; done
+          for n in 9 36 59 104 108 114 129 223; do $UVX scripts/render.py --still $n 2>&1 | grep -v -i warn; done
       - uses: actions/upload-artifact@v4
         with:
           name: layers
@@ -51,7 +51,7 @@ jobs:
       fail-fast: false
       max-parallel: 20
       matrix:
-        part: [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50,51,52,53,54,55,56,57,58,59]
+        part: [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50,51,52,53,54,55,56,57]
     env:
       CHUNK: 1290
       PROCS: 2

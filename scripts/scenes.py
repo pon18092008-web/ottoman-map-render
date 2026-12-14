@@ -129,11 +129,20 @@ BREST_1918 = [(21.0, 57.8), (24.0, 59.6), (28.2, 59.4), (28.0, 57.5), (28.5, 55.
               (27.0, 48.4), (25.0, 48.0), (24.0, 50.5), (22.0, 50.3), (19.0, 50.0), (18.6, 50.5), (19.4, 52.5),
               (21.0, 54.0)]
 KIAUTSCHOU = [(119.9, 35.9), (120.6, 35.9), (120.6, 36.45), (119.9, 36.45)]
-KWL = [(140.9, -2.6), (145.0, -4.0), (147.6, -5.9), (148.2, -8.5), (141.0, -9.1)]  # север Новой Гвинеи
+KWL = [(140.95, -2.4), (146.0, -3.3), (148.6, -5.4), (147.9, -8.0), (146.0, -7.6), (144.0, -7.2), (141.0, -6.9)]  # север Новой Гвинеи
 BISMARCK_ARCH = [(146.5, -1.5), (153.0, -2.5), (153.0, -6.5), (148.0, -6.5), (146.5, -4.0)]
 SOLOMON_N = [(154.4, -5.0), (156.2, -5.0), (156.2, -7.0), (154.4, -7.0)]
 GER_SAMOA = [(-172.9, -13.3), (-171.3, -13.3), (-171.3, -14.1), (-172.9, -14.1)]
 
+PR_1715 = ("year", 1715, r"^(Prussia|Brandenburg)", [])
+BRAND_BOX = [(10.9, 52.25), (12.0, 52.2), (12.4, 51.95), (13.2, 51.7), (14.7, 51.7), (15.0, 52.0), (15.6, 52.0), (16.3, 52.3),
+             (16.3, 53.05), (16.0, 53.25), (15.6, 53.3), (15.0, 53.2), (14.4, 53.3), (14.2, 53.42), (13.3, 53.45),
+             (12.3, 53.35), (11.3, 53.2), (10.9, 53.0)]
+CLEVES_BOX = [(5.8, 51.0), (8.7, 51.0), (8.7, 52.2), (5.8, 52.2)]
+BRAND_R = ("and", PR_1715, BRAND_BOX)
+SIL_BOX = [(14.6, 51.5), (15.3, 51.95), (16.3, 51.95), (17.6, 51.6), (18.2, 51.2), (18.9, 50.6), (19.0, 49.8), (16.0, 49.8),
+           (14.6, 50.5)]
+SIL_R = ("and", ("year", 1800, names("Prussia"), []), SIL_BOX)
 HRE_1000 = ("year", 1000, names("Holy Roman Empire", "Duchy of Swabia"), [])
 HRE_1400 = ("year", 1400, names("Holy Roman Empire"), [])
 HRE_1500 = ("year", 1500, names("Holy Roman Empire"), [])
@@ -164,7 +173,7 @@ NEIGH = [(r"^(France|Kingdom of France)|<France>", "france"),
           "habsburg"),
          (r"^(Poland|Poland-Lithuania|Polish–Lithuanian Commonwealth)$", "poland"),
          (r"^(Russia|Russian Empire|USSR)|<Russia|<USSR>", "russia"), (r"^(Denmark|Danes)$", "denmark"),
-         (r"^(Sweden|Swedes and Goths)$", "sweden"),
+         (r"^(Sweden|Swedes and Goths|Sweden–Norway)$", "sweden"),
          (r"^(Dutch Republic|Netherlands|Batavian Republic)|<United Kingdom of Netherlands>", "netherlands"),
          (r"^(Kingdom of Italy|Italy)|<Italy>", "italy"), (names("Ottoman Empire"), "ottoman"),
          (r"^(Spain|Castilla|Castille)|<Spanish Habsburg>|<Spain>", "spain"), (names("Belgium"), "belgium"),
@@ -179,7 +188,7 @@ PATCH = {"Bavaria": 0, "Saxony": 1, "Hanover": 2, "Württemberg": 3, "Baden": 4,
          "Bremen": 3, "Lübeck": 4, "Cuxhaven": 2, "Hohenzollern": 5, "Palatinate": 5, "Swabia": 1, "Wetzlar": 3,
          "Luxembourg": 4, "Republic of Kraków": 2}
 K_PATCH = [(names(n), "m%d" % c) for n, c in PATCH.items()]
-K500 = [(names("Franks"), "franks"), (names("Western Roman Empire"), "rome"), (names("Eastern Roman Empire"), "byz"),
+K500 = [(names("Franks"), "franks"), (names("Western Roman Empire"), N), (names("Eastern Roman Empire"), "byz"),
         (names("Visigoths"), "m1"), (names("Ostrogoths"), "m3"), (names("Vandals"), "m4"), (names("Burgundians"), "m2"),
         (names("Saxons", "Turingians"), "tribes"), (names("Suebi"), "m5")] + END
 K800 = [(names("Carolingian Empire"), "franks"), (names("Papal States"), "papal"), (names("Avars"), "m4"),
@@ -246,28 +255,28 @@ LAYERS_SPEC = {
     # Священная Римская империя
     "936": L(1000, K1000, solid("m3", ("and", HRE_1000, ITALY_BOX)) + solid("lothar", ("and", HRE_1000, BURGUNDY_BOX))),
     "962": L(1000, K1000),
-    "1100": L(1100, K1000),
-    "1200": L(1200, K_HRE),
+    "1100": L(1100, [(names("Burgandy"), "de")] + K1000),
+    "1200": L(1200, [(names("Burgandy"), "de")] + K_HRE),
     "1300": L(1300, K_HRE),
     "1356": L(1400, K_HRE_H, hatch("de", HRE_1400)),
     "1438": L(frm="1356", edits=solid("habsburg", AUSTRIA)),
     "1517": L(1500, K_HRE_H, hatch("de", HRE_1500) + solid("habsburg", AUSTRIA)),
     # Бранденбург и Пруссия
-    "1415": L(1400, K_HRE_H, hatch("de", HRE_1400) + solid("prussia", BRANDENBURG)),
+    "1415": L(1400, K_HRE_H, hatch("de", HRE_1400) + solid("prussia", BRAND_R)),
     "1525": L(1530, [(names("Holy Roman Empire"), N), (names("Prussia"), N)] + NEIGH + END,
               hatch("de", ("year", 1530, names("Holy Roman Empire"), [])) + solid("habsburg", AUSTRIA, BOHEMIA) +
-              solid("prussia", BRANDENBURG) + hatch("prussia", PRUSSIA_1530)),
+              solid("prussia", BRAND_R) + hatch("prussia", PRUSSIA_1530)),
     "1618": L(1600, [(names("Holy Roman Empire"), N), (names("Prussia"), "prussia")] + NEIGH + END,
-              hatch("de", HRE_1600) + solid("habsburg", AUSTRIA, BOHEMIA) + solid("prussia", BRANDENBURG, CLEVES_MARK)),
+              hatch("de", HRE_1600) + solid("habsburg", AUSTRIA, BOHEMIA) + solid("prussia", ("and", PR_1715, ("or", BRAND_BOX, CLEVES_BOX)))),
     "1648": L(1650, [(names("Holy Roman Empire"), N), (names("Prussia"), "prussia"), (names("Austrian Empire"), "habsburg")] + NEIGH + END,
               hatch("de", ("year", 1650, names("Holy Roman Empire"), [])) + solid("habsburg", BOHEMIA) +
-              solid("prussia", BRANDENBURG, CLEVES_MARK, HINTERPOMMERN, MAGDEBURG_HALB) +
+              solid("prussia", ("minus", PR_1715, ("or", MAGDEBURG_HALB, [(6.0, 46.6), (7.5, 46.6), (7.5, 47.3), (6.0, 47.3)]))) +
               solid("sweden", SW_POMERANIA, BREMEN_VERDEN) + solid("france", ALSACE_1648)),
     "1701": L(1715, K1715, hatch("de", ("year", 1715, HRE_SMALL_1715, [])) + solid("habsburg", BOHEMIA) +
               solid("sweden", SW_POMERANIA)),
-    "1740": L(frm="1701", edits=solid("prussia", SILESIA)),
-    "1772": L(1783, K1783, solid("prussia", WEST_PRUSSIA) + solid("poland", DANZIG_PT)),
-    "1789": L(1783, K1783),
+    "1740": L(frm="1701", edits=solid("prussia", SIL_R)),
+    "1772": L(1783, K1783, solid("prussia", WEST_PRUSSIA, SIL_R) + solid("poland", DANZIG_PT)),
+    "1789": L(1783, K1783, solid("prussia", SIL_R)),
     "1795": L(1800, [(names("Prussia"), "prussia")] + K_PATCH + NEIGH + END),
     # Наполеон
     "1803": L(frm="1795", edits=solid("france", LEFT_BANK)),
