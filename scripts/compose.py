@@ -104,9 +104,11 @@ def main():
               % ("".join(amb), 3 + len(amb)))
     out = ROOT / "out" / ((EP or "pilot") + ".mp4")
     out.parent.mkdir(exist_ok=True)
+    # без ИИ-вставок картинку не трогаем: копируем поток карты как есть
+    vcodec = ["-c:v", "libx264", "-preset", "medium", "-crf", "18", "-pix_fmt", "yuv420p"] if vf else ["-c:v", "copy"]
     run(["ffmpeg", "-loglevel", "error", "-y", *inputs, "-filter_complex", ";".join(vf + af),
-         "-map", vlast, "-map", "[aout]", "-t", "%.3f" % total, "-c:v", "libx264", "-preset", "medium", "-crf", "18",
-         "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", str(out)])
+         "-map", vlast if vf else "0:v", "-map", "[aout]", "-t", "%.3f" % total, *vcodec,
+         "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", str(out)])
     print(out, "%.1f с" % dur(out))
 
 
