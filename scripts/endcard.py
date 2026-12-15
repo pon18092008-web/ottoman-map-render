@@ -204,7 +204,9 @@ def keyframe_before(src, t):
     out = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v", "-skip_frame", "nokey",
                           "-show_entries", "frame=pts_time", "-of", "csv=p=0",
                           "-read_intervals", "%.1f%%" % (t - 30), src], capture_output=True, text=True).stdout
-    ks = [float(x) for x in out.split() if x.strip() and float(x) <= t]
+    # ffprobe иногда добавляет пустые поля («1204.000000,») — берём только первое число строки
+    vals = [x.split(",")[0].strip() for x in out.split()]
+    ks = [float(v) for v in vals if v and float(v) <= t]
     return max(ks)
 
 
