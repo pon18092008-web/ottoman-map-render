@@ -38,11 +38,11 @@ jobs:
       - name: push check stills
         run: |
           git config user.name render-bot; git config user.email render-bot@users.noreply.github.com
-          git checkout --orphan de-stills
+          git checkout --orphan de-stills2
           git rm -rq --cached .
           git add -f build/still_*.png
           git commit -qm stills
-          git push -f origin de-stills
+          git push -f origin de-stills2
   chunk:
     needs: layers
     runs-on: ubuntu-latest
@@ -82,11 +82,11 @@ jobs:
         run: |
           P=$(printf "%02d" ${{ matrix.part }})
           git config user.name render-bot; git config user.email render-bot@users.noreply.github.com
-          git checkout --orphan de-out-$P
+          git checkout --orphan de-fix2-$P
           git rm -rq --cached .
           git add -f build/patch_*.mp4
           git commit -qm "part $P"
-          git push -f origin de-out-$P
+          git push -f origin de-fix2-$P
   final:
     needs: [layers, chunk]
     runs-on: ubuntu-latest
@@ -109,9 +109,9 @@ jobs:
         shell: bash
         run: |
           set -e
-          git fetch -q origin '+refs/heads/de-out-*:refs/remotes/origin/de-out-*'
+          git fetch -q origin '+refs/heads/de-out-*:refs/remotes/origin/de-out-*' '+refs/heads/de-fix2-*:refs/remotes/origin/de-fix2-*'
           mkdir -p build/chunks
-          for b in $(git for-each-ref --format='%(refname:short)' 'refs/remotes/origin/de-out-*'); do
+          for b in $(git for-each-ref --format='%(refname:short)' 'refs/remotes/origin/de-out-*') $(git for-each-ref --format='%(refname:short)' 'refs/remotes/origin/de-fix2-*'); do
             f=$(git ls-tree --name-only -r "$b" | grep patch_ | head -1); git show "$b:$f" > "build/chunks/$(basename $f)"
           done
           ls build/chunks/patch_*.mp4 | wc -l
@@ -132,8 +132,8 @@ jobs:
           mkdir -p parts; split -b 90m out/german_empire.mp4 parts/german_empire.mp4.part_
           sha256sum out/german_empire.mp4 | cut -d' ' -f1 > parts/sha256.txt
           git config user.name render-bot; git config user.email render-bot@users.noreply.github.com
-          git checkout --orphan de-final
+          git checkout --orphan de-final2
           git rm -rq --cached .
           git add -f parts
           git commit -qm "final video"
-          git push -f origin de-final
+          git push -f origin de-final2

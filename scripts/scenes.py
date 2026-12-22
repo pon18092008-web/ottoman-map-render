@@ -462,7 +462,7 @@ SCENES = [
     {"cam": VERSAILLES_Z, "layer": "1919", "badge": "1919", "labels": ["Версаль"], "inset": "i_versailles1919"},
     {"cam": GER, "layer": "1789", "badge": "≈ 1770", "marks": [("?", (10.5, 51.0))]},
     {"cam": CEU, "layer": "1919", "badge": "1918", "marks": [("?", (11.0, 51.0))]},
-    {"cam": EUROPE, "layer": "1871", "badge": "9 – 1918", "names_off": True, "title": DE_T},
+    {"cam": EUROPE, "layer": "1871", "badge": "1871 – 1918", "names_off": True, "title": DE_T},
     # 17–36 германцы и Рим
     {"cam": EUROPE, "layer": "9", "badge": "9", "labels": ["Рим"]},
     {"cam": RHINE_DANUBE, "regions": [("РЕЙН", "", (6.9, 51.0)), ("ДУНАЙ", "", (14.0, 47.9))]},
