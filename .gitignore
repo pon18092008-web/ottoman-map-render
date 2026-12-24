@@ -1,0 +1,7 @@
+.env
+build/timeline.json
+build/patch_*
+build/bluemarble*
+build/map.mp4
+build/chunks
+out
