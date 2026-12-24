@@ -1160,7 +1160,7 @@ class Renderer:
         """Названия крупных стран в кадре: подпись в «полюсе недоступности» той части страны, где столица."""
         from shapely.ops import polylabel
         key_ = (s["layer"], tuple(s["cam"]), bool(s.get("title")), tuple(s.get("labels", [])),
-                bool(s.get("portrait")), bool(s.get("inset")), s.get("names_off", False))
+                bool(s.get("portrait")), bool(s.get("inset")), s.get("inset_at"), s.get("reveal"), s.get("names_off", False))
         if key_ in self._names:
             return self._names[key_]
         res = []
@@ -1195,7 +1195,7 @@ class Renderer:
             if s.get("portrait"):
                 busy.append((0, 80, 430, 620))
             if s.get("inset"):
-                busy.append((1260, 580, W, H))
+                busy.append((0, 580, 660, H) if s.get("inset_at") == "l" else (1260, 580, W, H))
             for key, cap, name, y0, y1, *rad in COUNTRY_NAMES:
                 name = tr(name)
                 if not (y0 <= yr <= y1) or key not in pol:

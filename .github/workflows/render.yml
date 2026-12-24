@@ -1,7 +1,7 @@
-name: alexander
+name: alexander2
 on:
   push:
-    branches: [alexander]
+    branches: [alexander2]
 permissions:
   contents: write
 env:
@@ -29,7 +29,7 @@ jobs:
         run: |
           set -o pipefail
           rm -f build/layers.pkl
-          for n in 3 26 67 141 217 276; do $UVX scripts/render.py --still $n 2>&1 | grep -v -i warn; done
+          for n in 3 21 151 266; do $UVX scripts/render.py --still $n 2>&1 | grep -v -i warn; done
       - uses: actions/upload-artifact@v4
         with:
           name: layers
@@ -38,11 +38,11 @@ jobs:
       - name: push check stills
         run: |
           git config user.name render-bot; git config user.email render-bot@users.noreply.github.com
-          git checkout --orphan al-stills
+          git checkout --orphan al2-stills
           git rm -rq --cached .
           git add -f build/still_*.png
           git commit -qm stills
-          git push -f origin al-stills
+          git push -f origin al2-stills
   chunk:
     needs: layers
     runs-on: ubuntu-latest
@@ -82,11 +82,11 @@ jobs:
         run: |
           P=$(printf "%02d" ${{ matrix.part }})
           git config user.name render-bot; git config user.email render-bot@users.noreply.github.com
-          git checkout --orphan al-out-$P
+          git checkout --orphan al2-out-$P
           git rm -rq --cached .
           git add -f build/patch_*.mp4
           git commit -qm "part $P"
-          git push -f origin al-out-$P
+          git push -f origin al2-out-$P
   final:
     needs: [layers, chunk]
     runs-on: ubuntu-latest
@@ -109,9 +109,9 @@ jobs:
         shell: bash
         run: |
           set -e
-          git fetch -q origin '+refs/heads/al-out-*:refs/remotes/origin/al-out-*'
+          git fetch -q origin '+refs/heads/al2-out-*:refs/remotes/origin/al2-out-*'
           mkdir -p build/chunks
-          for b in $(git for-each-ref --format='%(refname:short)' 'refs/remotes/origin/al-out-*'); do
+          for b in $(git for-each-ref --format='%(refname:short)' 'refs/remotes/origin/al2-out-*'); do
             f=$(git ls-tree --name-only -r "$b" | grep patch_ | head -1); git show "$b:$f" > "build/chunks/$(basename $f)"
           done
           n=$(ls build/chunks/patch_*.mp4 | wc -l); echo "частей: $n"; [ "$n" = 61 ]
@@ -132,8 +132,8 @@ jobs:
           mkdir -p parts; split -b 90m out/alexander.mp4 parts/alexander.mp4.part_
           sha256sum out/alexander.mp4 | cut -d' ' -f1 > parts/sha256.txt
           git config user.name render-bot; git config user.email render-bot@users.noreply.github.com
-          git checkout --orphan al-final
+          git checkout --orphan al2-final
           git rm -rq --cached .
           git add -f parts
           git commit -qm "final video"
-          git push -f origin al-final
+          git push -f origin al2-final
