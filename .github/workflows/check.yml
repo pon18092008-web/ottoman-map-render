@@ -1,0 +1,87 @@
+name: napoleon-check
+on:
+  push:
+    branches: [napoleon-dev]
+permissions:
+  contents: write
+concurrency:
+  group: napoleon-dev
+  cancel-in-progress: true
+env:
+  FONT_DIR: ${{ github.workspace }}/fonts/
+  PLACEHOLDER: 1
+  LAYERS_PKL: ${{ github.workspace }}/build/layers.pkl
+  UVX: uv run -q --python 3.12 --with numpy --with pillow --with shapely --with pyproj --with matplotlib python -W ignore
+jobs:
+  layers:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      PROCS: 4
+    outputs:
+      scenes: ${{ steps.sc.outputs.scenes }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - id: cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            build/layers.pkl
+            build/geo_cache.pkl
+          key: nap-${{ hashFiles('scripts/layers.py', 'scripts/geo.py', 'assets/geo/world_*.geojson') }}
+      - name: fonts
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq fonts-liberation > /dev/null
+          mkdir -p fonts; L=$(dirname $(fc-list | grep -m1 LiberationSans-Bold.ttf | cut -d: -f1))
+          cp "$L/LiberationSans-Bold.ttf" "fonts/Arial Bold.ttf"; cp "$L/LiberationSans-BoldItalic.ttf" "fonts/Arial Bold Italic.ttf"
+      - name: borders
+        shell: bash
+        run: set -o pipefail; $UVX scripts/overview.py 2>&1 | tee run.log
+      - name: push log
+        if: failure()
+        run: |
+          git config user.name render-bot; git config user.email render-bot@users.noreply.github.com
+          git checkout --orphan nap-log; git rm -rq --cached .; git add -f run.log; git commit -qm log; git push -f origin nap-log
+      - id: sc
+        run: echo "scenes=$([ -f scripts/scenes.py ] && echo yes || echo no)" >> $GITHUB_OUTPUT
+      - uses: actions/upload-artifact@v4
+        with: {name: layers, path: "build/*.pkl", retention-days: 3}
+      - uses: actions/upload-artifact@v4
+        with: {name: chk-lt, path: out_check, retention-days: 3}
+  stills:
+    needs: layers
+    if: needs.layers.outputs.scenes == 'yes'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [0,1,2,3,4,5,6,7,8,9]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - uses: actions/download-artifact@v4
+        with: {name: layers, path: build}
+      - name: fonts
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-liberation > /dev/null
+          mkdir -p fonts; L=$(dirname $(fc-list | grep -m1 LiberationSans-Bold.ttf | cut -d: -f1))
+          cp "$L/LiberationSans-Bold.ttf" "fonts/Arial Bold.ttf"; cp "$L/LiberationSans-BoldItalic.ttf" "fonts/Arial Bold Italic.ttf"
+      - shell: bash
+        run: mkdir -p out_check; set -o pipefail; $UVX scripts/stills.py ${{ matrix.part }} 10 2>&1 | tee out_check/log_${{ matrix.part }}.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: "chk-${{ matrix.part }}", path: out_check, retention-days: 3}
+  push:
+    needs: [layers, stills]
+    if: always() && needs.layers.result == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: {pattern: "chk-*", path: chk, merge-multiple: true}
+      - run: |
+          echo "${{ github.sha }} ${{ needs.stills.result }}" > chk/run.txt
+          git config user.name render-bot; git config user.email render-bot@users.noreply.github.com
+          git checkout --orphan nap-check; git rm -rq --cached .; git add -f chk; git commit -qm check; git push -f origin nap-check
