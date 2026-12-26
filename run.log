@@ -1,0 +1,36 @@
+multiprocessing.pool.RemoteTraceback: 
+"""
+Traceback (most recent call last):
+  File "/home/runner/.local/share/uv/python/cpython-3.12.16-linux-x86_64-gnu/lib/python3.12/multiprocessing/pool.py", line 125, in worker
+    result = (True, func(*args, **kwds))
+                    ^^^^^^^^^^^^^^^^^^^
+  File "/home/runner/work/ottoman-map-render/ottoman-map-render/scripts/render.py", line 203, in _bl_one
+    return lname, build_layer(_BL["data"], lname)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/runner/work/ottoman-map-render/ottoman-map-render/scripts/render.py", line 246, in build_layer
+    base[n] = base[n].difference(poly)
+              ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/runner/work/_temp/setup-uv-cache/archive-v0/lwWFOW-L-o8cy6wF/lib/python3.12/site-packages/shapely/decorators.py", line 184, in wrapper
+    result = func(*args, **kwargs)
+             ^^^^^^^^^^^^^^^^^^^^^
+  File "/home/runner/work/_temp/setup-uv-cache/archive-v0/lwWFOW-L-o8cy6wF/lib/python3.12/site-packages/shapely/geometry/base.py", line 685, in difference
+    return shapely.lib.difference_scalar(self, other)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+shapely.errors.GEOSException: AssertionFailedException: Should never reach here: Unable to determine overlay result geometry dimension
+"""
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "/home/runner/work/ottoman-map-render/ottoman-map-render/scripts/overview.py", line 10, in <module>
+    La=R.cached_layers(d)
+       ^^^^^^^^^^^^^^^^^^
+  File "/home/runner/work/ottoman-map-render/ottoman-map-render/scripts/render.py", line 278, in cached_layers
+    layers = build_layers(data)
+             ^^^^^^^^^^^^^^^^^^
+  File "/home/runner/work/ottoman-map-render/ottoman-map-render/scripts/render.py", line 209, in build_layers
+    return dict(pool.imap_unordered(_bl_one, [n for n in LAYERS_SPEC if not n.endswith("_")]))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/runner/.local/share/uv/python/cpython-3.12.16-linux-x86_64-gnu/lib/python3.12/multiprocessing/pool.py", line 873, in next
+    raise value
+shapely.errors.GEOSException: AssertionFailedException: Should never reach here: Unable to determine overlay result geometry dimension
