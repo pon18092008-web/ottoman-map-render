@@ -1,0 +1,32 @@
+name: rome-layers
+on:
+  push:
+    branches: [rome-layers]
+permissions:
+  contents: write
+env:
+  FONT_DIR: ${{ github.workspace }}/fonts/
+  LAYERS_PKL: ${{ github.workspace }}/build/layers.pkl
+  PROCS: 4
+  UVX: uv run -q --python 3.12 --with numpy --with pillow --with shapely --with pyproj --with matplotlib --with scipy python -W ignore
+jobs:
+  layers:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - name: fonts
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq fonts-liberation > /dev/null
+          mkdir -p fonts
+          L=$(dirname $(fc-list | grep -m1 LiberationSans-Bold.ttf | cut -d: -f1))
+          cp "$L/LiberationSans-Bold.ttf" "fonts/Arial Bold.ttf"; cp "$L/LiberationSans-BoldItalic.ttf" "fonts/Arial Bold Italic.ttf"
+      - name: layers
+        run: rm -f build/layers.pkl; time $UVX scripts/overview.py
+      - name: push
+        run: |
+          git config user.name render-bot; git config user.email render-bot@users.noreply.github.com
+          git checkout --orphan rome-layers-out; git rm -rq --cached .
+          git add -f out_check build/layers.pkl build/geo_cache.pkl
+          git commit -qm layers; git push -f origin rome-layers-out
