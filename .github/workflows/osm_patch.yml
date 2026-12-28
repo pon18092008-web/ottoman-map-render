@@ -1,0 +1,150 @@
+name: osm-patch
+on:
+  push:
+    branches: [osm-patch]
+permissions:
+  contents: write
+env:
+  FONT_DIR: ${{ github.workspace }}/fonts/
+  LAYERS_PKL: ${{ github.workspace }}/build/layers.pkl
+  UVX: uv run -q --python 3.12 --with numpy --with pillow --with shapely --with pyproj --with matplotlib --with scipy python -W ignore
+jobs:
+  layers:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    outputs:
+      parts: ${{ steps.plan.outputs.parts }}
+      n: ${{ steps.plan.outputs.n }}
+    env:
+      PROCS: 4
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - name: ffmpeg + fonts
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-liberation > /dev/null
+          mkdir -p fonts
+          L=$(dirname $(fc-list | grep -m1 LiberationSans-Bold.ttf | cut -d: -f1))
+          cp "$L/LiberationSans-Bold.ttf" "fonts/Arial Bold.ttf"
+          cp "$L/LiberationSans-BoldItalic.ttf" "fonts/Arial Bold Italic.ttf"
+      - name: plan
+        id: plan
+        run: |
+          [ ! -e build/voice/PLACEHOLDER ]
+          D=$(ffprobe -v error -show_entries format=duration -of csv=p=0 build/voice/voice.mp3)
+          python3 -c "
+          import json,math
+          n=math.ceil(int(($D+1.5)*60)/1290); print('parts='+json.dumps([2, 60, 61, 63, 65, 66, 67, 68, 69, 70, 71, 72, 73])); print('n=%d'%n)" | tee -a $GITHUB_OUTPUT
+      - name: layers + check stills
+        shell: bash
+        run: |
+          set -o pipefail
+          rm -f build/layers.pkl
+          for n in 2 85 144 183 294; do $UVX scripts/render.py --still $n 2>&1 | grep -v -i warn; done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: layers
+          path: build/layers.pkl
+          retention-days: 3
+      - name: push check stills
+        run: |
+          git config user.name render-bot; git config user.email render-bot@users.noreply.github.com
+          git checkout --orphan osmf-stills
+          git rm -rq --cached .
+          git add -f build/still_*.png
+          git commit -qm stills
+          git push -f origin osmf-stills
+  chunk:
+    needs: layers
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix:
+        part: ${{ fromJSON(needs.layers.outputs.parts) }}
+    env:
+      CHUNK: 1290
+      PROCS: 2
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - uses: actions/download-artifact@v4
+        with:
+          name: layers
+          path: build
+      - name: ffmpeg + fonts
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-liberation > /dev/null
+          mkdir -p fonts
+          L=$(dirname $(fc-list | grep -m1 LiberationSans-Bold.ttf | cut -d: -f1))
+          cp "$L/LiberationSans-Bold.ttf" "fonts/Arial Bold.ttf"
+          cp "$L/LiberationSans-BoldItalic.ttf" "fonts/Arial Bold Italic.ttf"
+      - name: render
+        shell: bash
+        run: |
+          set -o pipefail
+          F0=$(( ${{ matrix.part }} * CHUNK )); F1=$(( F0 + CHUNK ))
+          $UVX scripts/render.py --fps 60 --frames $F0 $F1 2>&1 | grep -v Warn
+          ls -la build/patch_*.mp4
+          N=$(ffprobe -v error -count_packets -show_entries stream=nb_read_packets -of csv=p=0 build/patch_*.mp4)
+          echo "кадров: $N"; [ "$N" -gt 0 ]
+      - name: push result
+        run: |
+          P=$(printf "%02d" ${{ matrix.part }})
+          git config user.name render-bot; git config user.email render-bot@users.noreply.github.com
+          git checkout --orphan osmf-out-$P
+          git rm -rq --cached .
+          git add -f build/patch_*.mp4
+          git commit -qm "part $P"
+          git push -f origin osmf-out-$P
+  final:
+    needs: [layers, chunk]
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - uses: actions/download-artifact@v4
+        with:
+          name: layers
+          path: build
+      - name: ffmpeg + fonts
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-liberation > /dev/null
+          mkdir -p fonts
+          L=$(dirname $(fc-list | grep -m1 LiberationSans-Bold.ttf | cut -d: -f1))
+          cp "$L/LiberationSans-Bold.ttf" "fonts/Arial Bold.ttf"
+          cp "$L/LiberationSans-BoldItalic.ttf" "fonts/Arial Bold Italic.ttf"
+      - name: concat
+        shell: bash
+        run: |
+          set -e
+          git fetch -q origin '+refs/heads/osmf-out-*:refs/remotes/origin/osmf-out-*'
+          mkdir -p build/chunks
+          for i in $(seq 0 $(( ${{ needs.layers.outputs.n }} - 1 ))); do b=$(printf 'origin/osmf-out-%02d' $i)
+            f=$(git ls-tree --name-only -r "$b" | grep patch_ | head -1); git show "$b:$f" > "build/chunks/$(basename $f)"
+          done
+          n=$(ls build/chunks/patch_*.mp4 | wc -l); echo "частей: $n"; [ "$n" = "${{ needs.layers.outputs.n }}" ]
+          ls build/chunks/patch_*.mp4 | sort | sed "s|^build/chunks/|file '|; s|$|'|" > build/chunks/list.txt
+          ffmpeg -loglevel error -y -f concat -safe 0 -i build/chunks/list.txt -c copy build/map.mp4
+          echo "кадров: $(ffprobe -v error -count_packets -show_entries stream=nb_read_packets -of csv=p=0 build/map.mp4)"
+      - name: sound + compose + endcard
+        shell: bash
+        run: |
+          set -e
+          $UVX scripts/render.py --still 1 2>&1 | grep -v Warn
+          $UVX scripts/sfx.py
+          $UVX scripts/compose.py
+          $UVX scripts/endcard.py out/rome_raw.mp4 out/osm.mp4
+          ffprobe -v error -show_entries format=duration -of csv=p=0 out/osm.mp4
+      - name: push video
+        run: |
+          mkdir -p parts; split -b 90m out/osm.mp4 parts/osm.mp4.part_
+          sha256sum out/osm.mp4 | cut -d' ' -f1 > parts/sha256.txt
+          git config user.name render-bot; git config user.email render-bot@users.noreply.github.com
+          git checkout --orphan osmf-final
+          git rm -rq --cached .
+          git add -f parts
+          git commit -qm "final video"
+          git push -f origin osmf-final
