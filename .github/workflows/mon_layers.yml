@@ -1,0 +1,32 @@
+name: mon-layers
+on:
+  push:
+    branches: [mon-layers]
+permissions:
+  contents: write
+env:
+  FONT_DIR: ${{ github.workspace }}/fonts/
+  LAYERS_PKL: ${{ github.workspace }}/build/layers.pkl
+  PROCS: 4
+  UVX: uv run -q --python 3.12 --with numpy --with pillow --with shapely --with pyproj --with matplotlib --with scipy python -W ignore
+jobs:
+  layers:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - name: fonts
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq fonts-liberation > /dev/null
+          mkdir -p fonts
+          L=$(dirname $(fc-list | grep -m1 LiberationSans-Bold.ttf | cut -d: -f1))
+          cp "$L/LiberationSans-Bold.ttf" "fonts/Arial Bold.ttf"; cp "$L/LiberationSans-BoldItalic.ttf" "fonts/Arial Bold Italic.ttf"
+      - name: layers
+        run: rm -f build/layers.pkl; time $UVX scripts/overview.py
+      - name: push
+        run: |
+          git config user.name render-bot; git config user.email render-bot@users.noreply.github.com
+          git checkout --orphan mon-layers-out; git rm -rfq --cached .
+          git add -f out_check build/layers.pkl build/geo_cache.pkl
+          git commit -qm layers; for i in 1 2 3 4; do git push -f origin mon-layers-out && exit 0; sleep 20; done; exit 1
